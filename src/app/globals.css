@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --studio-bg: #faf8f5;
+  --studio-surface: #ffffff;
+  --studio-border: #eae3da;
+  --studio-ink: #171412;
+  --studio-muted: #6c635b;
+}
+
+body {
+  background-color: var(--studio-bg);
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(244, 198, 174, 0.22), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(204, 186, 224, 0.18), transparent 34%),
+    radial-gradient(circle at 50% 92%, rgba(232, 214, 186, 0.16), transparent 40%);
+  background-attachment: fixed;
+}
+
+/* Crisp custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d8cfc4;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #b9ada0;
+}
