@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   Database,
   Layers,
@@ -9,10 +9,6 @@ import {
   CheckCircle2,
   X,
 } from "lucide-react";
-import {
-  AgentReasoningStack,
-  type PipelineStep,
-} from "@/components/uistacks/AgentReasoningStack";
 import {
   PhotoUploaderStudio,
   type AnalysisMode,
@@ -43,33 +39,6 @@ interface ChromaStudioAppProps {
   initialStats: DbStats;
 }
 
-const DEFAULT_STEPS: PipelineStep[] = [
-  {
-    id: "vision",
-    label: "1. Ekstraksi Zona Kulit, Rambut & Mata",
-    detail: "Segmentasi piksel YCbCr & normalisasi cahaya natural",
-    status: "pending",
-  },
-  {
-    id: "lab",
-    label: "2. Kalkulasi CIELAB & ITA° Undertone",
-    detail: "Menghitung L*, a*, b*, Chroma, dan kontras fitur wajah",
-    status: "pending",
-  },
-  {
-    id: "body",
-    label: "3. Scan Foto Full Body & Harmoni Outfit",
-    detail: "Klasterisasi warna pakaian & evaluasi proporsi vertikal",
-    status: "pending",
-  },
-  {
-    id: "sqlite",
-    label: "4. Query Katalog Relasional SQLite 3",
-    detail: "Memuat makeup looks, produk sesuai kulit, & outfit blueprint",
-    status: "pending",
-  },
-];
-
 export function ChromaStudioApp({
   initialSeasons,
   initialAnalysis,
@@ -93,8 +62,6 @@ export function ChromaStudioApp({
   const [useCustomPoints, setUseCustomPoints] = useState(false);
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [showPipeline, setShowPipeline] = useState(false);
-  const [pipelineSteps, setPipelineSteps] = useState<PipelineStep[]>(DEFAULT_STEPS);
 
   const [analysis, setAnalysis] = useState<AnalysisResult>(initialAnalysis);
   const [looks, setLooks] = useState<MakeupLook[]>(initialLooks);
@@ -105,15 +72,6 @@ export function ChromaStudioApp({
   const [skinTypeFilter, setSkinTypeFilter] =
     useState<SkinTypeOption>("Semua Jenis Kulit");
   const [showDbModal, setShowDbModal] = useState(false);
-
-  const updateStep = (
-    id: string,
-    patch: Partial<PipelineStep>
-  ) => {
-    setPipelineSteps((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, ...patch } : s))
-    );
-  };
 
   const fetchRecommendationsFromSqlite = async (
     seasonId: string,
@@ -135,15 +93,8 @@ export function ChromaStudioApp({
 
   const handleRunAnalysis = async () => {
     setIsAnalyzing(true);
-    setShowPipeline(true);
-    setPipelineSteps(DEFAULT_STEPS.map((s) => ({ ...s, status: "pending", durationMs: undefined })));
 
     try {
-      // Step 1: Vision extraction
-      const t0 = performance.now();
-      updateStep("vision", { status: "running" });
-      await new Promise((r) => setTimeout(r, 240));
-
       let selfieResult: Awaited<ReturnType<typeof analyzeSelfieImage>> | null = null;
       if (selfieUrl && (mode === "selfie" || mode === "combined")) {
         selfieResult = await analyzeSelfieImage(
@@ -152,18 +103,6 @@ export function ChromaStudioApp({
           useCustomPoints ? samplePoints : undefined
         );
       }
-      updateStep("vision", {
-        status: "done",
-        durationMs: Math.round(performance.now() - t0),
-        detail: selfieResult
-          ? `Kulit ${selfieResult.skinHex} • Rambut ${selfieResult.hairHex} • Kontras ${selfieResult.lab.contrastScore}%`
-          : "Mengambil referensi kulit dari zona wajah foto full body",
-      });
-
-      // Step 2: CIELAB classification
-      const t1 = performance.now();
-      updateStep("lab", { status: "running" });
-      await new Promise((r) => setTimeout(r, 220));
 
       let fullBodyResult: Awaited<ReturnType<typeof analyzeFullBodyImage>> | null = null;
       if (fullBodyUrl && (mode === "fullbody" || mode === "combined")) {
@@ -182,28 +121,6 @@ export function ChromaStudioApp({
       const finalHairHex = selfieResult?.hairHex ?? fullBodyResult!.hairHex;
       const finalEyeHex = selfieResult?.eyeHex ?? fullBodyResult!.eyeHex;
       const finalConfidence = selfieResult?.confidence ?? fullBodyResult!.confidence;
-
-      updateStep("lab", {
-        status: "done",
-        durationMs: Math.round(performance.now() - t1),
-        detail: `L*=${finalLab.l} a*=${finalLab.a} b*=${finalLab.b} → ${finalSeason.name} (${finalUndertone})`,
-      });
-
-      // Step 3: Full body harmony
-      const t2 = performance.now();
-      updateStep("body", { status: "running" });
-      await new Promise((r) => setTimeout(r, 200));
-      updateStep("body", {
-        status: "done",
-        durationMs: Math.round(performance.now() - t2),
-        detail: fullBodyResult
-          ? `Harmony Score ${fullBodyResult.bodyMetrics.outfitHarmonyScore}% • ${fullBodyResult.bodyMetrics.silhouetteType}`
-          : "Mode Selfie aktif — rekomendasi outfit disiapkan dari profil 12-Season",
-      });
-
-      // Step 4: SQLite query & save session
-      const t3 = performance.now();
-      updateStep("sqlite", { status: "running" });
 
       const harmonyScore = fullBodyResult
         ? fullBodyResult.bodyMetrics.outfitHarmonyScore
@@ -259,17 +176,13 @@ export function ChromaStudioApp({
 
       setAnalysis(newResult);
       setSkinTypeFilter(skinType);
-      setSessions((prev) => [newResult, ...prev.filter((p) => p.id !== newResult.id)].slice(0, 20));
-
-      updateStep("sqlite", {
-        status: "done",
-        durationMs: Math.round(performance.now() - t3),
-        detail: `SQLite 3 menyinkronkan looks, produk kulit ${skinType}, & 3 outfit ${finalSeason.name}`,
-      });
+      setSessions((prev) =>
+        [newResult, ...prev.filter((p) => p.id !== newResult.id)].slice(0, 20)
+      );
 
       setTimeout(() => {
         resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 280);
+      }, 150);
     } catch (err) {
       console.error("Analysis failed:", err);
     } finally {
@@ -407,16 +320,6 @@ export function ChromaStudioApp({
           onRunAnalysis={handleRunAnalysis}
         />
 
-        {/* Animated UI Stacks AI Execution Trace */}
-        <AnimatePresence>
-          {showPipeline ? (
-            <AgentReasoningStack
-              steps={pipelineSteps}
-              isRunning={isAnalyzing}
-            />
-          ) : null}
-        </AnimatePresence>
-
         {/* Results & Recommendations Workspace */}
         <section ref={resultsRef} className="scroll-mt-20">
           <RecommendationsTabs
@@ -515,9 +418,12 @@ export function ChromaStudioApp({
               </div>
 
               <p className="text-[11px] leading-relaxed text-[#756B62]">
-                Seluruh 12 profil personal color, 24 makeup looks, 35+ produk kulit,
-                36 outfit rekomendasi, dan riwayat analisis dikueri secara relasional
-                melalui mesin SQLite 3 (<code>data/chroma-studio.sqlite</code>).
+                Seluruh {dbStats.tables.seasons} profil personal color,{" "}
+                {dbStats.tables.makeup_looks} makeup looks,{" "}
+                {dbStats.tables.makeup_products} produk kulit,{" "}
+                {dbStats.tables.outfit_recommendations} outfit rekomendasi, dan
+                riwayat analisis dikueri secara relasional melalui mesin SQLite 3 (
+                <code>data/chroma-studio.sqlite</code>).
               </p>
             </div>
           </motion.div>

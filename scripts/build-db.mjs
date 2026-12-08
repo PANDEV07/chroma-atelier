@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import initSqlJs from "sql.js";
 import { SEASONS, MAKEUP_LOOKS, MAKEUP_PRODUCTS, OUTFIT_RECOMMENDATIONS } from "./seed-data.mjs";
+import { EXTRA_MAKEUP_PRODUCTS } from "./extra-products.mjs";
+
+const ALL_PRODUCTS = [...MAKEUP_PRODUCTS, ...EXTRA_MAKEUP_PRODUCTS];
 
 const ROOT = process.cwd();
 const SCHEMA_PATH = path.join(ROOT, "db", "schema.sql");
@@ -80,7 +83,7 @@ async function main() {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  for (const p of MAKEUP_PRODUCTS) {
+  for (const p of ALL_PRODUCTS) {
     insertProduct.run([
       p.id,
       p.brand,
@@ -187,7 +190,7 @@ async function main() {
   console.log(
     `[SQLite] Built ${DB_PATH} (${binary.byteLength} bytes) -> ` +
       `${SEASONS.length} seasons, ${MAKEUP_LOOKS.length} looks, ` +
-      `${MAKEUP_PRODUCTS.length} products, ${OUTFIT_RECOMMENDATIONS.length} outfits.`
+      `${ALL_PRODUCTS.length} products, ${OUTFIT_RECOMMENDATIONS.length} outfits.`
   );
 }
 
